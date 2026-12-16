@@ -1,0 +1,47 @@
+name: Build Starling Bedrock APK
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout código
+        uses: actions/checkout@v4
+
+      - name: Instalar Rust y target ARM64
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+
+      - name: Instalar cargo-ndk
+        run: cargo install cargo-ndk
+
+      - name: Compilar librería nativa Rust (.so)
+        working-directory: rust-core
+        run: |
+          mkdir -p ../android-app/app/src/main/jniLibs/arm64-v8a
+          cargo ndk -t arm64-v8a -o ../android-app/app/src/main/jniLibs build --release
+
+      - name: Configurar Java 17 y Gradle
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Generar Gradle Wrapper y Compilar APK
+        working-directory: android-app
+        run: |
+          gradle wrapper
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Subir APK listo para descargar
+        uses: actions/upload-artifact@v4
+        with:
+          name: StarlingBedrock-v3.6.0-Debug
+          path: android-app/app/build/outputs/apk/debug/app-debug.apk
