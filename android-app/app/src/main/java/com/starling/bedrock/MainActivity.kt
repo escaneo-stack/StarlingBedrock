@@ -34,7 +34,6 @@ class MainActivity : AppCompatActivity() {
             setPadding(48, 48, 48, 48)
         }
 
-        // Tarjeta Principal Roja
         val card = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(40, 40, 40, 40)
@@ -55,14 +54,13 @@ class MainActivity : AppCompatActivity() {
         }
 
         val subtitle = TextView(this).apply {
-            text = "Core v3.6.0 • Optimización ARM64"
+            text = "Core v3.7.0 • Optimización ARM64"
             setTextColor(Color.parseColor("#FCA5A5"))
             textSize = 13f
             gravity = Gravity.CENTER
             setPadding(0, 6, 0, 28)
         }
 
-        // Diagnóstico del dispositivo
         val am = getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
         val memInfo = ActivityManager.MemoryInfo()
         am.getMemoryInfo(memInfo)
@@ -128,13 +126,18 @@ class MainActivity : AppCompatActivity() {
             return
         }
 
-        showFloatingOverlay()
+        try {
+            showFloatingOverlay()
+        } catch (e: Exception) {
+            Toast.makeText(this, "Error overlay: ${e.message}", Toast.LENGTH_LONG).show()
+            return
+        }
 
         val launchIntent = packageManager.getLaunchIntentForPackage("com.mojang.minecraftpe")
         if (launchIntent != null) {
             startActivity(launchIntent)
         } else {
-            Toast.makeText(this, "Menú rojo activado. Abre Minecraft Bedrock manualmente.", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, "Menú rojo activado. Abre Minecraft manualmente.", Toast.LENGTH_LONG).show()
         }
     }
 
@@ -144,12 +147,17 @@ class MainActivity : AppCompatActivity() {
         val overlayRoot = FrameLayout(this)
 
         val params = WindowManager.LayoutParams(
-            WindowManager.LayoutParams.MATCH_PARENT,
-            WindowManager.LayoutParams.MATCH_PARENT,
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.TRANSLUCENT
-        )
+        ).apply {
+            gravity = Gravity.TOP or Gravity.START
+            x = 24
+            y = 48
+        }
 
         StarlingOverlay(this).attachTo(overlayRoot)
         wm.addView(overlayRoot, params)
