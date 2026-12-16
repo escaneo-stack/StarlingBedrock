@@ -1,0 +1,167 @@
+package com.starling.bedrock
+
+import android.app.ActivityManager
+import android.content.Context
+import android.content.Intent
+import android.graphics.Color
+import android.graphics.PixelFormat
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.provider.Settings
+import android.view.Gravity
+import android.view.WindowManager
+import android.widget.Button
+import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.TextView
+import android.widget.Toast
+import androidx.appcompat.app.AppCompatActivity
+
+class MainActivity : AppCompatActivity() {
+
+    private var overlayAdded = false
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setBackgroundColor(Color.parseColor("#0D0507"))
+            setPadding(48, 48, 48, 48)
+        }
+
+        // Tarjeta Principal Roja
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(40, 40, 40, 40)
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = 32f
+                setColor(Color.parseColor("#1A080C"))
+                setStroke(3, Color.parseColor("#FF4D4D"))
+            }
+        }
+
+        val title = TextView(this).apply {
+            text = "🔥 STARLING BEDROCK"
+            setTextColor(Color.parseColor("#FF4D4D"))
+            textSize = 22f
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+        }
+
+        val subtitle = TextView(this).apply {
+            text = "Core v3.6.0 • Optimización ARM64"
+            setTextColor(Color.parseColor("#FCA5A5"))
+            textSize = 13f
+            gravity = Gravity.CENTER
+            setPadding(0, 6, 0, 28)
+        }
+
+        // Diagnóstico del dispositivo
+        val am = getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+        val memInfo = ActivityManager.MemoryInfo()
+        am.getMemoryInfo(memInfo)
+        val totalRamMb = memInfo.totalMem / (1024 * 1024)
+        val availRamMb = memInfo.availMem / (1024 * 1024)
+        val mcInstalled = isMinecraftInstalled()
+
+        val infoBox = TextView(this).apply {
+            text = """
+                📱 Dispositivo: ${Build.MODEL}
+                🧠 RAM Libre: $availRamMb MB / $totalRamMb MB
+                ⚙️ Arquitectura: ${Build.SUPPORTED_ABIS.firstOrNull() ?: "arm64-v8a"}
+                🎮 Minecraft Bedrock: ${if (mcInstalled) "Detectado ✅" else "No instalado ❌"}
+            """.trimIndent()
+            setTextColor(Color.WHITE)
+            textSize = 13f
+            setPadding(24, 20, 24, 20)
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = 20f
+                setColor(Color.parseColor("#260C11"))
+            }
+        }
+
+        val btnLaunch = Button(this).apply {
+            text = "⚡ INICIAR MINECRAFT OPTIMIZADO"
+            setTextColor(Color.WHITE)
+            textSize = 14f
+            typeface = Typeface.DEFAULT_BOLD
+            setPadding(24, 28, 24, 28)
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = 24f
+                setColor(Color.parseColor("#DC2626"))
+                setStroke(2, Color.parseColor("#FF4D4D"))
+            }
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply {
+                setMargins(0, 32, 0, 0)
+            }
+            setOnClickListener { handleStartClick() }
+        }
+
+        card.addView(title)
+        card.addView(subtitle)
+        card.addView(infoBox)
+        card.addView(btnLaunch)
+        root.addView(card)
+
+        setContentView(root)
+    }
+
+    private fun handleStartClick() {
+        if (!Settings.canDrawOverlays(this)) {
+            Toast.makeText(this, "Activa 'Mostrar sobre otras apps' para el botón flotante rojo", Toast.LENGTH_LONG).show()
+            val intent = Intent(
+                Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                Uri.parse("package:$packageName")
+            )
+            startActivity(intent)
+            return
+        }
+
+        showFloatingOverlay()
+
+        val launchIntent = packageManager.getLaunchIntentForPackage("com.mojang.minecraftpe")
+        if (launchIntent != null) {
+            startActivity(launchIntent)
+        } else {
+            Toast.makeText(this, "Menú rojo activado. Abre Minecraft Bedrock manualmente.", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun showFloatingOverlay() {
+        if (overlayAdded) return
+        val wm = getSystemService(Context.WINDOW_SERVICE) as WindowManager
+        val overlayRoot = FrameLayout(this)
+
+        val params = WindowManager.LayoutParams(
+            WindowManager.LayoutParams.MATCH_PARENT,
+            WindowManager.LayoutParams.MATCH_PARENT,
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
+            PixelFormat.TRANSLUCENT
+        )
+
+        StarlingOverlay(this).attachTo(overlayRoot)
+        wm.addView(overlayRoot, params)
+        overlayAdded = true
+    }
+
+    private fun isMinecraftInstalled(): Boolean {
+        return try {
+            packageManager.getPackageInfo("com.mojang.minecraftpe", 0)
+            true
+        } catch (e: Exception) {
+            false
+        }
+    }
+}
