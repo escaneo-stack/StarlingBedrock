@@ -540,38 +540,54 @@ if next { 1 } else { 0 }
 // ============================================================================
 // 6. INSTALADOR DE HOOKS SEGURO (INMUNE A ACTUALIZACIONES DE MINECRAFT)
 // ============================================================================
-unsafe fn hook_symbol(lib_name: &str, sym_name: &str, detour: Address, orig_slot: &mut Option) {
-let c_lib = CString::new(lib_name).unwrap();
-let c_sym = CString::new(sym_name).unwrap();
-let handle = libc::dlopen(c_lib.as_ptr(), libc::RTLD_NOLOAD | libc::RTLD_LAZY);
-if handle.is_null() {
-return;
+unsafe fn resolve_symbol<T>(lib_name: &str, sym_name: &str, orig_slot: &mut Option<T>) {
+    let c_lib = CString::new(lib_name).unwrap();
+    let c_sym = CString::new(sym_name).unwrap();
+    let handle = libc::dlopen(c_lib.as_ptr(), libc::RTLD_NOLOAD | libc::RTLD_LAZY);
+    if handle.is_null() {
+        return;
+    }
+    let addr = libc::dlsym(handle, c_sym.as_ptr());
+    if !addr.is_null() {
+        *orig_slot = Some(std::mem::transmute_copy(&addr));
+    }
 }
-let addr = libc::dlsym(handle, c_sym.as_ptr());
-if !addr.is_null() {
-if let Ok(trampoline) = hook(addr as Address, detour) {
-*orig_slot = Some(std::mem::transmute_copy(&trampoline));
+
+unsafe fn hook_symbol<T>(lib_name: &str, sym_name: &str, detour: Address, orig_slot: &mut Option<T>) {
+    let c_lib = CString::new(lib_name).unwrap();
+    let c_sym = CString::new(sym_name).unwrap();
+    let handle = libc::dlopen(c_lib.as_ptr(), libc::RTLD_NOLOAD | libc::RTLD_LAZY);
+    if handle.is_null() {
+        return;
+    }
+    let addr = libc::dlsym(handle, c_sym.as_ptr());
+    if !addr.is_null() {
+        if let Ok(trampoline) = hook(addr as Address, detour) {
+            *orig_slot = Some(std::mem::transmute_copy(&trampoline));
+        }
+    }
 }
-}
-}
+
 #[ctor::ctor]
 fn init_starling_core() {
-std::thread::spawn(|| {
-std::thread::sleep(Duration::from_millis(1500));
-unsafe {
-hook_symbol("libEGL.so", "eglSwapBuffers", hooked_egl_swap_buffers as Address, &mut ORIG_EGL_SWAP_BUFFERS);
-hook_symbol("libEGL.so", "eglSwapInterval", hooked_egl_swap_interval as Address, &mut ORIG_EGL_SWAP_INTERVAL);
-hook_symbol("libGLESv3.so", "glViewport", hooked_gl_viewport as Address, &mut ORIG_GL_VIEWPORT);
-hook_symbol("libGLESv3.so", "glShaderSource", hooked_gl_shader_source as Address, &mut ORIG_GL_SHADER_SOURCE);
-hook_symbol("libGLESv3.so", "glCompileShader", hooked_gl_compile_shader as Address, &mut ORIG_GL_COMPILE_SHADER);
-hook_symbol("libGLESv3.so", "glGetShaderiv", hooked_gl_get_shaderiv as Address, &mut ORIG_GL_GET_SHADERIV);
-hook_symbol("libGLESv3.so", "glUseProgram", hooked_gl_use_program as Address, &mut ORIG_GL_USE_PROGRAM);
-hook_symbol("libGLESv3.so", "glBindVertexArray", hooked_gl_bind_vertex_array as Address, &mut ORIG_GL_BIND_VERTEX_ARRAY);
-hook_symbol("libGLESv3.so", "glTexParameteri", hooked_gl_tex_parameteri as Address, &mut ORIG_GL_TEX_PARAMETERI);
-hook_symbol("libGLESv3.so", "glGenerateMipmap", hooked_gl_generate_mipmap as Address, &mut ORIG_GL_GENERATE_MIPMAP);
-hook_symbol("libGLESv3.so", "glEnable", hooked_gl_enable as Address, &mut ORIG_GL_ENABLE);
-hook_symbol("libGLESv3.so", "glDrawElements", hooked_gl_draw_elements as Address, &mut ORIG_GL_DRAW_ELEMENTS);
-hook_symbol("libGLESv3.so", "glTexSubImage2D", hooked_gl_tex_sub_image_2d as Address, &mut ORIG_GL_TEX_SUB_IMAGE_2D);
-}
-});
+    std::thread::spawn(|| {
+        std::thread::sleep(Duration::from_millis(1500));
+        unsafe {
+            resolve_symbol("libGLESv3.so", "glCompileShader", &mut ORIG_GL_COMPILE_SHADER);
+            resolve_symbol("libGLESv3.so", "glGetShaderiv", &mut ORIG_GL_GET_SHADERIV);
+
+            hook_symbol("libEGL.so", "eglSwapBuffers", hooked_egl_swap_buffers as Address, &mut ORIG_EGL_SWAP_BUFFERS);
+            hook_symbol("libEGL.so", "eglSwapInterval", hooked_egl_swap_interval as Address, &mut ORIG_EGL_SWAP_INTERVAL);
+
+            hook_symbol("libGLESv3.so", "glViewport", hooked_gl_viewport as Address, &mut ORIG_GL_VIEWPORT);
+            hook_symbol("libGLESv3.so", "glShaderSource", hooked_gl_shader_source as Address, &mut ORIG_GL_SHADER_SOURCE);
+            hook_symbol("libGLESv3.so", "glUseProgram", hooked_gl_use_program as Address, &mut ORIG_GL_USE_PROGRAM);
+            hook_symbol("libGLESv3.so", "glBindVertexArray", hooked_gl_bind_vertex_array as Address, &mut ORIG_GL_BIND_VERTEX_ARRAY);
+            hook_symbol("libGLESv3.so", "glTexParameteri", hooked_gl_tex_parameteri as Address, &mut ORIG_GL_TEX_PARAMETERI);
+            hook_symbol("libGLESv3.so", "glGenerateMipmap", hooked_gl_generate_mipmap as Address, &mut ORIG_GL_GENERATE_MIPMAP);
+            hook_symbol("libGLESv3.so", "glEnable", hooked_gl_enable as Address, &mut ORIG_GL_ENABLE);
+            hook_symbol("libGLESv3.so", "glDrawElements", hooked_gl_draw_elements as Address, &mut ORIG_GL_DRAW_ELEMENTS);
+            hook_symbol("libGLESv3.so", "glTexSubImage2D", hooked_gl_tex_sub_image_2d as Address, &mut ORIG_GL_TEX_SUB_IMAGE_2D);
+        }
+    });
 }
