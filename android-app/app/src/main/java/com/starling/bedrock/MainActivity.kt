@@ -132,12 +132,19 @@ class MainActivity : AppCompatActivity() {
             return
         }
 
-        val launchIntent = packageManager.getLaunchIntentForPackage("com.mojang.minecraftpe")
-        if (launchIntent != null) {
-            startActivity(launchIntent)
-        } else {
-            Toast.makeText(this, "HUD activo. Abre Minecraft manualmente.", Toast.LENGTH_LONG).show()
-        }
+        window.decorView.postDelayed({
+            try {
+                val launchIntent = packageManager.getLaunchIntentForPackage("com.mojang.minecraftpe")
+                    ?: Intent(Intent.ACTION_MAIN).apply {
+                        addCategory(Intent.CATEGORY_LAUNCHER)
+                        setClassName("com.mojang.minecraftpe", "com.mojang.minecraftpe.MainActivity")
+                    }
+                launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                startActivity(launchIntent)
+            } catch (e: Exception) {
+                Toast.makeText(this, "HUD activo. Abre Minecraft desde tu pantalla de inicio.", Toast.LENGTH_LONG).show()
+            }
+        }, 250)
     }
 
     private fun showFloatingOverlay() {
