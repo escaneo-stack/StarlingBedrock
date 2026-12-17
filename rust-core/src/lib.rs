@@ -111,7 +111,8 @@ fn read_cpu_temp_celsius() -> u32 {
         if let Ok(raw) = fs::read_to_string(path) {
             if let Ok(val) = raw.trim().parse::<u32>() {
                 let c = if val > 1000 { val / 1000 } else { val };
-                if c in 25..95 {
+                if (25..95).contains(&c) {
+
                     return c;
                 }
             }
