@@ -10,7 +10,7 @@ object StarlingBridge {
     external fun getFps(): Int
     external fun getFrameTimeMs(): Int
     external fun getFreeRamMb(): Int
-    external fun setAppBackground(inBg: Byte)
+    external fun getCpuTempC(): Int
     external fun toggleMenu(): Byte
     external fun applyProfile(profileId: Int)
     external fun toggleOption(optionId: Int): Int
@@ -21,9 +21,8 @@ object StarlingBridge {
     fun loadSavedSettings(context: Context) {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         if (!prefs.contains("initialized")) {
-            // Por defecto aplica el perfil Ultra Low RAM (2) ideal para 3GB RAM
-            applyProfile(2)
-            prefs.edit().putBoolean("initialized", true).putInt("active_profile", 2).apply()
+            applyProfile(0) // Arranca en Equilibrado (con Resolución Auto Dinámica)
+            prefs.edit().putBoolean("initialized", true).putInt("active_profile", 0).apply()
             return
         }
         for (id in 0..13) {
