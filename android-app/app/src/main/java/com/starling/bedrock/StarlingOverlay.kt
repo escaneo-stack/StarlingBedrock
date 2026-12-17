@@ -7,113 +7,135 @@ import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Handler
 import android.os.Looper
+import android.util.TypedValue
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
-import android.widget.Button
+import android.view.WindowManager
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import kotlin.math.abs
 
-class StarlingOverlay(private val context: Context) {
+class StarlingOverlay(
+    private val context: Context,
+    private val windowManager: WindowManager,
+    private val rootView: FrameLayout,
+    private val windowParams: WindowManager.LayoutParams
+) {
 
     private val handler = Handler(Looper.getMainLooper())
-    private lateinit var floatingControl: LinearLayout
+    private lateinit var pillHud: LinearLayout
     private lateinit var hudText: TextView
-    private lateinit var menuCard: LinearLayout
-    private val optionButtons = mutableMapOf<Int, Button>()
+    private lateinit var menuPanel: LinearLayout
+    private lateinit var listContainer: LinearLayout
     private var hudVisible = true
+    private var activeTab = 0
 
-    // Paleta Roja Carmesí / Gaming
-    private val colorBgDark = Color.parseColor("#EE110709")
-    private val colorCardDark = Color.parseColor("#FF1F0B0E")
-    private val colorRowHighlight = Color.parseColor("#552D0F14")
-    private val colorRedPrimary = Color.parseColor("#FFDC2626")
-    private val colorRedBright = Color.parseColor("#FFFF4D4D")
-    private val colorRedBorder = Color.parseColor("#AAEF4444")
-    private val colorTextSoft = Color.parseColor("#FFFECACA")
-    private val colorDescText = Color.parseColor("#FFFCA5A5")
+    // Paleta Flarial / Atlas Crimson Edition
+    private val cBgMain = Color.parseColor("#F20B0B0E")
+    private val cBgCard = Color.parseColor("#FF141419")
+    private val cBgCardHover = Color.parseColor("#FF1C1619")
+    private val cRedAccent = Color.parseColor("#FFE11D48")
+    private val cRedGlow = Color.parseColor("#FFFF3B5C")
+    private val cRedDim = Color.parseColor("#33E11D48")
+    private val cTextWhite = Color.parseColor("#FFF8FAFC")
+    private val cTextMuted = Color.parseColor("#FF94A3B8")
+    private val cBorderSubtle = Color.parseColor("#28FFFFFF")
 
-    private data class OptionItem(
+    private data class ModOption(
         val id: Int,
+        val category: Int,
         val title: String,
-        val description: String
+        val desc: String
     )
+
+    private val allOptions = listOf(
+        ModOption(2, 0, "Resolución Interna", "Auto ajusta entre 65% y 85% según tus FPS reales; también puedes fijarla manual."),
+        ModOption(1, 0, "FPS Desbloqueados (No VSync)", "Quita el límite vertical para reducir latencia táctil y liberar FPS máximos."),
+        ModOption(3, 0, "Shaders MediumP (Adreno)", "Usa precisión de 16-bit en fragmentos para duplicar velocidad en Adreno 610."),
+        ModOption(4, 0, "Mipmaps Rápidos", "Desactiva suavizado pesado en bloques lejanos para aliviar carga gráfica."),
+        ModOption(5, 0, "Caché OpenGL ES", "Evita órdenes gráficas duplicadas por fotograma, bajando uso de CPU."),
+        ModOption(6, 1, "Occlusion Culling", "Omite bloques y entidades ocultos tras muros o terreno."),
+        ModOption(7, 1, "Reductor de Partículas", "Reduce 50% el humo y explosiones para evitar tirones en combate."),
+        ModOption(8, 1, "Optimizar Animaciones", "Actualiza texturas de agua y lava cada 2 fotogramas."),
+        ModOption(13, 1, "Ahorro RAM en Texturas", "Evita copias extra en memoria de packs pesados en servidores."),
+        ModOption(9, 2, "Núcleos Rápidos (Big-Core)", "Ancla el hilo principal a los núcleos Kryo Gold de alto rendimiento."),
+        ModOption(10, 2, "Control Térmico (CPU °C)", "Monitorea la temperatura real del procesador para evitar caídas por calor."),
+        ModOption(11, 2, "Auto-Limpieza RAM (<300MB)", "Libera memoria nativa automáticamente antes de que Android cierre el juego."),
+        ModOption(12, 2, "Prioridad Alta de Hilo", "Asigna prioridad alta en Android al hilo de renderizado del juego."),
+        ModOption(0, 2, "Mostrar Contador HUD", "Muestra u oculta los datos de FPS, RAM y °C junto al botón rojo.")
+    )
+
+    private fun dp(value: Float): Int {
+        return TypedValue.applyDimension(
+            TypedValue.COMPLEX_UNIT_DIP,
+            value,
+            context.resources.displayMetrics
+        ).toInt()
+    }
 
     @SuppressLint("ClickableViewAccessibility")
     fun attachTo(rootLayout: FrameLayout) {
         StarlingBridge.loadSavedSettings(context)
 
-        // 1. BOTÓN FLOTANTE ROJO ARRASTRABLE + MINI HUD
-        floatingControl = LinearLayout(context).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
+        val wrapper = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
         }
 
-        val floatingBtn = TextView(context).apply {
-            text = "⚡"
+        // 1. PÍLDORA HUD COMPACTA ESTILO ATLAS / FLARIAL
+        pillHud = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(6f), dp(5f), dp(12f), dp(5f))
+            background = roundRect(cBgMain, dp(20f).toFloat(), cRedAccent, dp(1.2f))
+        }
+
+        val iconBadge = TextView(context).apply {
+            text = "S"
             gravity = Gravity.CENTER
             setTextColor(Color.WHITE)
-            textSize = 18f
+            textSize = 12f
             typeface = Typeface.DEFAULT_BOLD
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                setColor(colorRedPrimary)
-                setStroke(3, colorRedBright)
-            }
-            layoutParams = LinearLayout.LayoutParams(96, 96)
+            background = roundRect(cRedAccent, dp(14f).toFloat(), Color.TRANSPARENT, 0)
+            layoutParams = LinearLayout.LayoutParams(dp(26f), dp(26f))
         }
 
         hudText = TextView(context).apply {
-            text = " -- FPS • -- ms • -- MB "
-            setTextColor(Color.WHITE)
-            textSize = 11f
-            typeface = Typeface.MONOSPACE
-            setPadding(18, 8, 18, 8)
-            background = createRoundedBg(Color.parseColor("#CC16080A"), 20f, colorRedBorder)
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply {
-                setMargins(12, 0, 0, 0)
-            }
+            text = "-- FPS | -- MB | --°C"
+            setTextColor(cTextWhite)
+            textSize = 10.5f
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            setPadding(dp(8f), 0, 0, 0)
         }
 
-        floatingControl.addView(floatingBtn)
-        floatingControl.addView(hudText)
+        pillHud.addView(iconBadge)
+        pillHud.addView(hudText)
+        wrapper.addView(pillHud)
 
-        val floatParams = FrameLayout.LayoutParams(
-            FrameLayout.LayoutParams.WRAP_CONTENT,
-            FrameLayout.LayoutParams.WRAP_CONTENT
-        ).apply {
-            gravity = Gravity.TOP or Gravity.START
-            setMargins(24, 24, 0, 0)
-        }
-        rootLayout.addView(floatingControl, floatParams)
+        var initialX = 0
+        var initialY = 0
+        var touchX = 0f
+        var touchY = 0f
 
-        var dX = 0f
-        var dY = 0f
-        var startX = 0f
-        var startY = 0f
-
-        floatingBtn.setOnTouchListener { _, event ->
+        pillHud.setOnTouchListener { _, event ->
             when (event.action) {
                 MotionEvent.ACTION_DOWN -> {
-                    dX = floatingControl.x - event.rawX
-                    dY = floatingControl.y - event.rawY
-                    startX = event.rawX
-                    startY = event.rawY
+                    initialX = windowParams.x
+                    initialY = windowParams.y
+                    touchX = event.rawX
+                    touchY = event.rawY
                     true
                 }
                 MotionEvent.ACTION_MOVE -> {
-                    floatingControl.x = event.rawX + dX
-                    floatingControl.y = event.rawY + dY
+                    windowParams.x = initialX + (event.rawX - touchX).toInt()
+                    windowParams.y = initialY + (event.rawY - touchY).toInt()
+                    windowManager.updateViewLayout(rootView, windowParams)
                     true
                 }
                 MotionEvent.ACTION_UP -> {
-                    if (abs(event.rawX - startX) < 12 && abs(event.rawY - startY) < 12) {
+                    if (abs(event.rawX - touchX) < dp(6f) && abs(event.rawY - touchY) < dp(6f)) {
                         togglePanel()
                     }
                     true
@@ -121,241 +143,260 @@ class StarlingOverlay(private val context: Context) {
                 else -> false
             }
         }
-
-        // 2. PANEL FLOTANTE ROJO CENTRAL
-        menuCard = LinearLayout(context).apply {
+        // 2. PANEL COMPACTO ESTILO FLARIAL / ATLAS CLIENT
+        menuPanel = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             visibility = View.GONE
-            setPadding(28, 24, 28, 24)
-            background = createRoundedBg(colorBgDark, 28f, colorRedBright)
+            setPadding(dp(14f), dp(12f), dp(14f), dp(12f))
+            background = roundRect(cBgMain, dp(16f).toFloat(), cRedAccent, dp(1.2f))
+            layoutParams = LinearLayout.LayoutParams(dp(340f), LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                setMargins(0, dp(8f), 0, 0)
+            }
         }
 
-        val header = LinearLayout(context).apply {
+        val topBar = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, 0, 0, dp(8f))
         }
-        val title = TextView(context).apply {
-            text = "🔥 STARLING BEDROCK v3.6.0"
-            setTextColor(colorRedBright)
-            textSize = 15f
+
+        val brandTitle = TextView(context).apply {
+            text = "STARLING CLIENT"
+            setTextColor(cTextWhite)
+            textSize = 13f
             typeface = Typeface.DEFAULT_BOLD
+            letterSpacing = 0.08f
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         }
-        val btnClose = Button(context).apply {
-            text = "✕"
-            setTextColor(Color.WHITE)
+
+        val btnKillOverlay = TextView(context).apply {
+            text = "Cerrar HUD"
+            setTextColor(cRedGlow)
+            textSize = 10f
             typeface = Typeface.DEFAULT_BOLD
-            background = createRoundedBg(colorRedPrimary, 16f, colorRedBright)
-            minimumWidth = 0
-            minimumHeight = 0
-            setPadding(24, 6, 24, 6)
+            setPadding(dp(8f), dp(3f), dp(8f), dp(3f))
+            background = roundRect(cRedDim, dp(8f).toFloat(), cRedAccent, 1)
+            setOnClickListener {
+                handler.removeCallbacksAndMessages(null)
+                windowManager.removeView(rootView)
+            }
+        }
+
+        val closeBtn = TextView(context).apply {
+            text = "✕"
+            gravity = Gravity.CENTER
+            setTextColor(cTextMuted)
+            textSize = 13f
+            typeface = Typeface.DEFAULT_BOLD
+            setPadding(dp(10f), dp(2f), dp(4f), dp(2f))
             setOnClickListener { togglePanel() }
         }
-        header.addView(title)
-        header.addView(btnClose)
-        menuCard.addView(header)
 
-        // Subtítulo de ayuda para usuarios nuevos
-        val tipText = TextView(context).apply {
-            text = "Toca el nombre de cualquier opción para ver qué hace"
-            setTextColor(colorDescText)
-            textSize = 11f
-            setPadding(0, 6, 0, 8)
-        }
-        menuCard.addView(tipText)
+        topBar.addView(brandTitle)
+        topBar.addView(btnKillOverlay)
+        topBar.addView(closeBtn)
+        menuPanel.addView(topBar)
 
-        // 3 Perfiles Rápidos
-        val profileRow = LinearLayout(context).apply {
+        val profileBar = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
-            setPadding(0, 10, 0, 16)
+            setPadding(0, 0, 0, dp(8f))
         }
-        profileRow.addView(createProfileBtn("EQUILIBRADO", 0))
-        profileRow.addView(createProfileBtn("PvP / PRO", 1))
-        profileRow.addView(createProfileBtn("ULTRA LOW RAM", 2))
-        menuCard.addView(profileRow)
+        profileBar.addView(createProfileChip("Equilibrado (Auto)", 0))
+        profileBar.addView(createProfileChip("PvP Pro", 1))
+        profileBar.addView(createProfileChip("Ultra Low RAM", 2))
+        menuPanel.addView(profileBar)
 
-        // Lista desplazable de opciones con explicaciones desplegables
+        val tabBar = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(0, 0, 0, dp(8f))
+        }
+        val tabNames = listOf("Gráficos", "Mundo", "Sistema")
+        val tabViews = mutableListOf<TextView>()
+
+        tabNames.forEachIndexed { index, name ->
+            val tab = TextView(context).apply {
+                text = name
+                gravity = Gravity.CENTER
+                textSize = 11f
+                typeface = Typeface.DEFAULT_BOLD
+                setPadding(0, dp(6f), 0, dp(6f))
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                    setMargins(dp(2f), 0, dp(2f), 0)
+                }
+                setOnClickListener {
+                    activeTab = index
+                    updateTabsVisual(tabViews)
+                    renderCategoryOptions()
+                }
+            }
+            tabViews.add(tab)
+            tabBar.addView(tab)
+        }
+        updateTabsVisual(tabViews)
+        menuPanel.addView(tabBar)
+
         val scroll = ScrollView(context).apply {
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
-                500
+                dp(185f)
             )
+            isVerticalScrollBarEnabled = false
         }
-        val optionsList = LinearLayout(context).apply {
+
+        listContainer = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
         }
+        scroll.addView(listContainer)
+        menuPanel.addView(scroll)
 
-        val options = listOf(
-            OptionItem(2, "Escala de Resolución Interna", "Reduce la resolución 3D (85%, 75%, 65%) manteniendo los menús nítidos para ganar muchos FPS en la GPU."),
-            OptionItem(1, "Desactivar VSync (FPS Libres)", "Elimina el límite de sincronización vertical para reducir el retraso táctil y liberar los FPS máximos."),
-            OptionItem(3, "MediumP Shaders (Adreno 2x)", "Optimiza la precisión de los shaders de píxeles a 16-bit para duplicar velocidad en GPUs Adreno sin perder calidad visual."),
-            OptionItem(4, "Fast Mipmaps (Texturas Nítidas)", "Desactiva el suavizado pesado de texturas lejanas, aliviando la carga gráfica y el consumo de memoria."),
-            OptionItem(5, "Caché de Estados OpenGL ES", "Evita que el juego envíe órdenes repetidas a la tarjeta gráfica en cada fotograma, reduciendo el uso de CPU."),
-            OptionItem(6, "Hardware Occlusion Culling", "Evita renderizar bloques y entidades ocultos detrás de paredes o montañas para ahorrar GPU."),
-            OptionItem(7, "Reductor de Partículas (50%)", "Reduce a la mitad las partículas de humo, explosiones y pociones para evitar caídas de FPS en combate."),
-            OptionItem(8, "Throttling Animaciones (Agua/Lava)", "Actualiza las texturas animadas del entorno cada 2 fotogramas para reducir micro-tirones."),
-            OptionItem(13, "Ahorro de RAM en Texturas HD", "Evita generar copias extra en memoria de texturas pesadas, ideal para servidores con packs en 2–3 GB de RAM."),
-            OptionItem(9, "Anclaje a Núcleos Rápidos (Big-Core)", "Fuerza al hilo principal del juego a usar solo los núcleos de alto rendimiento del procesador."),
-            OptionItem(10, "Dynamic FPS (Enfriamiento Térmico)", "Baja los FPS temporalmente en menús o segundo plano para evitar sobrecalentamiento y caídas de potencia."),
-            OptionItem(11, "Limpieza Automática RAM (<280MB)", "Libera memoria no utilizada automáticamente si la RAM libre cae de 280 MB para evitar que Android cierre el juego."),
-            OptionItem(12, "Prioridad Alta de Hilo Principal", "Asigna mayor prioridad en Android al hilo gráfico de Minecraft para minimizar tirones."),
-            OptionItem(0, "Mostrar Barra FPS / RAM", "Muestra u oculta el contador flotante de FPS, milisegundos por fotograma y memoria libre.")
-        )
-
-        for (item in options) {
-            optionsList.addView(createExpandableOptionRow(item))
-        }
-
-        scroll.addView(optionsList)
-        menuCard.addView(scroll)
-
-        val menuParams = FrameLayout.LayoutParams(
-            800,
-            FrameLayout.LayoutParams.WRAP_CONTENT
-        ).apply {
-            gravity = Gravity.CENTER
-        }
-        rootLayout.addView(menuCard, menuParams)
+        renderCategoryOptions()
+        wrapper.addView(menuPanel)
+        rootLayout.addView(wrapper)
 
         startTelemetryLoop()
     }
 
-    private fun togglePanel() {
-        val open = StarlingBridge.toggleMenu().toInt() == 1
-        menuCard.visibility = if (open) View.VISIBLE else View.GONE
-    }
-
-    private fun createProfileBtn(label: String, profileId: Int): Button {
-        return Button(context).apply {
-            text = label
-            textSize = 11f
-            setTextColor(Color.WHITE)
-            typeface = Typeface.DEFAULT_BOLD
-            background = createRoundedBg(colorCardDark, 16f, colorRedPrimary)
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
-                setMargins(6, 0, 6, 0)
-            }
-            setOnClickListener {
-                StarlingBridge.selectAndSaveProfile(context, profileId)
-                refreshAllButtons(profileId)
+    private fun updateTabsVisual(tabs: List<TextView>) {
+        tabs.forEachIndexed { idx, tv ->
+            val selected = idx == activeTab
+            tv.setTextColor(if (selected) Color.WHITE else cTextMuted)
+            tv.background = if (selected) {
+                roundRect(cRedAccent, dp(8f).toFloat(), Color.TRANSPARENT, 0)
+            } else {
+                roundRect(cBgCard, dp(8f).toFloat(), cBorderSubtle, 1)
             }
         }
     }
 
-    private fun createExpandableOptionRow(item: OptionItem): LinearLayout {
-        val container = LinearLayout(context).apply {
+    private fun createProfileChip(label: String, profileId: Int): TextView {
+        return TextView(context).apply {
+            text = label
+            gravity = Gravity.CENTER
+            textSize = 9.5f
+            setTextColor(cTextWhite)
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            setPadding(dp(4f), dp(5f), dp(4f), dp(5f))
+            background = roundRect(cBgCardHover, dp(8f).toFloat(), cRedDim, 1)
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                setMargins(dp(2f), 0, dp(2f), 0)
+            }
+            setOnClickListener {
+                StarlingBridge.selectAndSaveProfile(context, profileId)
+                renderCategoryOptions()
+            }
+        }
+    }
+
+    private fun renderCategoryOptions() {
+        listContainer.removeAllViews()
+        val filtered = allOptions.filter { it.category == activeTab }
+        for (opt in filtered) {
+            listContainer.addView(createModuleCard(opt))
+        }
+    }
+
+    private fun createModuleCard(opt: ModOption): LinearLayout {
+        val card = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(12, 8, 12, 8)
-            background = createRoundedBg(colorRowHighlight, 16f, Color.TRANSPARENT)
+            setPadding(dp(10f), dp(8f), dp(10f), dp(8f))
+            background = roundRect(cBgCard, dp(10f).toFloat(), cBorderSubtle, 1)
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
             ).apply {
-                setMargins(0, 4, 0, 4)
+                setMargins(0, dp(3f), 0, dp(3f))
             }
         }
 
-        val topRow = LinearLayout(context).apply {
+        val row = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
 
-        val labelContainer = LinearLayout(context).apply {
+        val titleBox = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-            setPadding(4, 6, 12, 6)
         }
 
-        val arrowIndicator = TextView(context).apply {
+        val dot = TextView(context).apply {
             text = "▸ "
-            setTextColor(colorRedBright)
-            textSize = 12f
-            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(cRedGlow)
+            textSize = 11f
         }
 
-        val label = TextView(context).apply {
-            text = item.title
-            setTextColor(colorTextSoft)
-            textSize = 13f
+        val titleTv = TextView(context).apply {
+            text = opt.title
+            setTextColor(cTextWhite)
+            textSize = 11.5f
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
         }
 
-        labelContainer.addView(arrowIndicator)
-        labelContainer.addView(label)
+        titleBox.addView(dot)
+        titleBox.addView(titleTv)
 
-        val btn = Button(context).apply {
-            text = if (item.id == 2) "65%" else "ON"
-            textSize = 12f
+        val prefs = context.getSharedPreferences("starling_bedrock_prefs", Context.MODE_PRIVATE)
+        val currentVal = prefs.getInt("opt_${opt.id}", if (opt.id == 2) -1 else 1)
+
+        val badge = TextView(context).apply {
+            gravity = Gravity.CENTER
+            textSize = 10f
             typeface = Typeface.DEFAULT_BOLD
-            setTextColor(Color.WHITE)
-            background = createRoundedBg(colorRedPrimary, 14f, colorRedBright)
-            minimumWidth = 130
-            minimumHeight = 0
-            setPadding(16, 8, 16, 8)
+            setPadding(dp(10f), dp(4f), dp(10f), dp(4f))
+            minimumWidth = dp(52f)
             setOnClickListener {
-                val res = StarlingBridge.toggleOption(item.id)
-                StarlingBridge.saveOption(context, item.id, res)
-                updateButtonVisual(this, item.id, res)
-                if (item.id == 0) {
+                val res = StarlingBridge.toggleOption(opt.id)
+                StarlingBridge.saveOption(context, opt.id, res)
+                updateBadgeVisual(this, opt.id, res)
+                if (opt.id == 0) {
                     hudVisible = res == 1
                     hudText.visibility = if (hudVisible) View.VISIBLE else View.GONE
                 }
             }
         }
+        updateBadgeVisual(badge, opt.id, currentVal)
 
-        val descView = TextView(context).apply {
-            text = item.description
-            setTextColor(colorDescText)
-            textSize = 11.5f
+        val descTv = TextView(context).apply {
+            text = opt.desc
+            setTextColor(cTextMuted)
+            textSize = 10f
             visibility = View.GONE
-            setPadding(24, 4, 12, 6)
+            setPadding(dp(12f), dp(5f), dp(4f), dp(2f))
         }
 
-        labelContainer.setOnClickListener {
-            val isExpanded = descView.visibility == View.VISIBLE
-            descView.visibility = if (isExpanded) View.GONE else View.VISIBLE
-            arrowIndicator.text = if (isExpanded) "▸ " else "▾ "
+        titleBox.setOnClickListener {
+            val open = descTv.visibility == View.VISIBLE
+            descTv.visibility = if (open) View.GONE else View.VISIBLE
+            dot.text = if (open) "▸ " else "▾ "
         }
 
-        optionButtons[item.id] = btn
-        topRow.addView(labelContainer)
-        topRow.addView(btn)
-
-        container.addView(topRow)
-        container.addView(descView)
-        return container
+        row.addView(titleBox)
+        row.addView(badge)
+        card.addView(row)
+        card.addView(descTv)
+        return card
     }
 
-    private fun updateButtonVisual(btn: Button, optionId: Int, value: Int) {
+    private fun updateBadgeVisual(badge: TextView, optionId: Int, value: Int) {
         if (optionId == 2) {
-            btn.text = "$value%"
-            btn.setTextColor(Color.WHITE)
-            btn.background = createRoundedBg(colorRedPrimary, 14f, colorRedBright)
+            badge.text = if (value == -1) "AUTO" else "$value%"
+            badge.setTextColor(Color.WHITE)
+            badge.background = roundRect(cRedAccent, dp(8f).toFloat(), Color.TRANSPARENT, 0)
         } else {
             val isOn = value == 1
-            btn.text = if (isOn) "ON" else "OFF"
-            btn.setTextColor(if (isOn) Color.WHITE else Color.parseColor("#FF9CA3AF"))
-            btn.background = if (isOn) {
-                createRoundedBg(colorRedPrimary, 14f, colorRedBright)
+            badge.text = if (isOn) "ON" else "OFF"
+            badge.setTextColor(if (isOn) Color.WHITE else cTextMuted)
+            badge.background = if (isOn) {
+                roundRect(cRedAccent, dp(8f).toFloat(), Color.TRANSPARENT, 0)
             } else {
-                createRoundedBg(colorCardDark, 14f, Color.parseColor("#557F1D1D"))
+                roundRect(cBgCardHover, dp(8f).toFloat(), cBorderSubtle, 1)
             }
         }
     }
 
-    private fun refreshAllButtons(profileId: Int) {
-        val scale = when (profileId) {
-            0 -> 85
-            1 -> 75
-            else -> 65
-        }
-        optionButtons[2]?.let { updateButtonVisual(it, 2, scale) }
-        optionButtons.forEach { (id, btn) ->
-            if (id != 2) {
-                val active = !(profileId == 0 && (id == 7 || id == 8)) && !(profileId == 1 && id == 10)
-                updateButtonVisual(btn, id, if (active) 1 else 0)
-            }
-        }
+    private fun togglePanel() {
+        val open = StarlingBridge.toggleMenu().toInt() == 1
+        menuPanel.visibility = if (open) View.VISIBLE else View.GONE
     }
 
     private fun startTelemetryLoop() {
@@ -363,29 +404,21 @@ class StarlingOverlay(private val context: Context) {
             override fun run() {
                 if (hudVisible) {
                     val fps = StarlingBridge.getFps()
-                    val ms = StarlingBridge.getFrameTimeMs()
                     val ram = StarlingBridge.getFreeRamMb()
-
-                    hudText.text = " $fps FPS • $ms ms • RAM: $ram MB "
-                    hudText.setTextColor(
-                        when {
-                            ram in 1..279 -> colorRedBright
-                            fps >= 45 -> Color.WHITE
-                            else -> colorTextSoft
-                        }
-                    )
+                    val temp = StarlingBridge.getCpuTempC()
+                    hudText.text = "$fps FPS | $ram MB | ${temp}°C"
+                    hudText.setTextColor(if (ram in 1..300 || temp >= 44) cRedGlow else cTextWhite)
                 }
-                handler.postDelayed(this, 500)
-            }
-        })
-    }
-
-    private fun createRoundedBg(fillColor: Int, radius: Float, strokeColor: Int): GradientDrawable {
-        return GradientDrawable().apply {
-            shape = GradientDrawable.RECTANGLE
-            cornerRadius = radius
-            setColor(fillColor)
-            setStroke(2, strokeColor)
-        }
-    }
+                handler.postDelayed(this, 600)
+}
+})
+}
+private fun roundRect(fill: Int, radius: Float, stroke: Int, strokeWidth: Int): GradientDrawable {
+return GradientDrawable().apply {
+shape = GradientDrawable.RECTANGLE
+cornerRadius = radius
+setColor(fill)
+if (strokeWidth > 0) setStroke(strokeWidth, stroke)
+}
+}
 }
