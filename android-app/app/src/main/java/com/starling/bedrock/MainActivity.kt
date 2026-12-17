@@ -30,7 +30,7 @@ class MainActivity : AppCompatActivity() {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            setBackgroundColor(Color.parseColor("#0D0507"))
+            setBackgroundColor(Color.parseColor("#0B0B0E"))
             setPadding(48, 48, 48, 48)
         }
 
@@ -40,22 +40,22 @@ class MainActivity : AppCompatActivity() {
             background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
                 cornerRadius = 32f
-                setColor(Color.parseColor("#1A080C"))
-                setStroke(3, Color.parseColor("#FF4D4D"))
+                setColor(Color.parseColor("#141419"))
+                setStroke(3, Color.parseColor("#E11D48"))
             }
         }
 
         val title = TextView(this).apply {
-            text = "🔥 STARLING BEDROCK"
-            setTextColor(Color.parseColor("#FF4D4D"))
+            text = "STARLING CLIENT"
+            setTextColor(Color.parseColor("#FF3B5C"))
             textSize = 22f
             typeface = Typeface.DEFAULT_BOLD
             gravity = Gravity.CENTER
         }
 
         val subtitle = TextView(this).apply {
-            text = "Core v3.7.0 • Optimización ARM64"
-            setTextColor(Color.parseColor("#FCA5A5"))
+            text = "Core v4.0 • Atlas / Flarial Red Edition"
+            setTextColor(Color.parseColor("#94A3B8"))
             textSize = 13f
             gravity = Gravity.CENTER
             setPadding(0, 6, 0, 28)
@@ -70,10 +70,10 @@ class MainActivity : AppCompatActivity() {
 
         val infoBox = TextView(this).apply {
             text = """
-                📱 Dispositivo: ${Build.MODEL}
-                🧠 RAM Libre: $availRamMb MB / $totalRamMb MB
-                ⚙️ Arquitectura: ${Build.SUPPORTED_ABIS.firstOrNull() ?: "arm64-v8a"}
-                🎮 Minecraft Bedrock: ${if (mcInstalled) "Detectado ✅" else "No instalado ❌"}
+                Dispositivo: ${Build.MODEL}
+                RAM Libre: $availRamMb MB / $totalRamMb MB
+                Arquitectura: ${Build.SUPPORTED_ABIS.firstOrNull() ?: "arm64-v8a"}
+                Minecraft Bedrock: ${if (mcInstalled) "Detectado" else "No instalado"}
             """.trimIndent()
             setTextColor(Color.WHITE)
             textSize = 13f
@@ -81,12 +81,12 @@ class MainActivity : AppCompatActivity() {
             background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
                 cornerRadius = 20f
-                setColor(Color.parseColor("#260C11"))
+                setColor(Color.parseColor("#1C1619"))
             }
         }
 
         val btnLaunch = Button(this).apply {
-            text = "⚡ INICIAR MINECRAFT OPTIMIZADO"
+            text = "INICIAR MINECRAFT OPTIMIZADO"
             setTextColor(Color.WHITE)
             textSize = 14f
             typeface = Typeface.DEFAULT_BOLD
@@ -94,8 +94,7 @@ class MainActivity : AppCompatActivity() {
             background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
                 cornerRadius = 24f
-                setColor(Color.parseColor("#DC2626"))
-                setStroke(2, Color.parseColor("#FF4D4D"))
+                setColor(Color.parseColor("#E11D48"))
             }
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
@@ -117,7 +116,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun handleStartClick() {
         if (!Settings.canDrawOverlays(this)) {
-            Toast.makeText(this, "Activa 'Mostrar sobre otras apps' para el botón flotante rojo", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, "Activa 'Mostrar sobre otras apps' para el HUD rojo", Toast.LENGTH_LONG).show()
             val intent = Intent(
                 Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
                 Uri.parse("package:$packageName")
@@ -129,7 +128,7 @@ class MainActivity : AppCompatActivity() {
         try {
             showFloatingOverlay()
         } catch (e: Exception) {
-            Toast.makeText(this, "Error overlay: ${e.message}", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, "Error HUD: ${e.message}", Toast.LENGTH_LONG).show()
             return
         }
 
@@ -137,7 +136,7 @@ class MainActivity : AppCompatActivity() {
         if (launchIntent != null) {
             startActivity(launchIntent)
         } else {
-            Toast.makeText(this, "Menú rojo activado. Abre Minecraft manualmente.", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, "HUD activo. Abre Minecraft manualmente.", Toast.LENGTH_LONG).show()
         }
     }
 
@@ -151,15 +150,15 @@ class MainActivity : AppCompatActivity() {
             WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.TOP or Gravity.START
             x = 24
-            y = 48
+            y = 24
         }
 
-        StarlingOverlay(this).attachTo(overlayRoot)
+        StarlingOverlay(this, wm, overlayRoot, params).attachTo(overlayRoot)
         wm.addView(overlayRoot, params)
         overlayAdded = true
     }
