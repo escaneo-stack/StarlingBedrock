@@ -399,26 +399,40 @@ class StarlingOverlay(
         menuPanel.visibility = if (open) View.VISIBLE else View.GONE
     }
 
-    private fun startTelemetryLoop() {
-        handler.post(object : Runnable {
-            override fun run() {
-                if (hudVisible) {
-                    val fps = StarlingBridge.getFps()
-                    val ram = StarlingBridge.getFreeRamMb()
-                    val temp = StarlingBridge.getCpuTempC()
-                    hudText.text = "$fps FPS | $ram MB | ${temp}°C"
-                    hudText.setTextColor(if (ram in 1..300 || temp >= 44) cRedGlow else cTextWhite)
+       private fun startTelemetryLoop() {
+        var frames = 0
+        var lastSecNs = System.nanoTime()
+        var lastFrameNs = lastSecNs
+
+        val frameCallback = object : android.view.Choreographer.FrameCallback {
+            override fun doFrame(frameTimeNanos: Long) {
+                frames++
+                val frameMs = ((frameTimeNanos - lastFrameNs) / 1_000_000L).toInt().coerceAtLeast(1)
+                lastFrameNs = frameTimeNanos
+
+                if (frameTimeNanos - lastSecNs >= 1_000_000_000L) {
+                    StarlingBridge.reportRealFps(frames, frameMs)
+                    if (hudVisible) {
+                        val ram = StarlingBridge.getFreeRamMb()
+                        val temp = StarlingBridge.getCpuTempC()
+                        hudText.text = "$frames FPS | $ram MB | ${temp}°C"
+                        hudText.setTextColor(if (ram in 1..300 || temp >= 44) cRedGlow else cTextWhite)
+                    }
+                    frames = 0
+                    lastSecNs = frameTimeNanos
                 }
-                handler.postDelayed(this, 600)
-}
-})
-}
-private fun roundRect(fill: Int, radius: Float, stroke: Int, strokeWidth: Int): GradientDrawable {
-return GradientDrawable().apply {
-shape = GradientDrawable.RECTANGLE
-cornerRadius = radius
-setColor(fill)
-if (strokeWidth > 0) setStroke(strokeWidth, stroke)
-}
-}
+                android.view.Choreographer.getInstance().postFrameCallback(this)
+            }
+        }
+        android.view.Choreographer.getInstance().postFrameCallback(frameCallback)
+    }
+
+    private fun roundRect(fill: Int, radius: Float, stroke: Int, strokeWidth: Int): GradientDrawable {
+        return GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = radius
+            setColor(fill)
+            if (strokeWidth > 0) setStroke(strokeWidth, stroke)
+        }
+    }
 }
