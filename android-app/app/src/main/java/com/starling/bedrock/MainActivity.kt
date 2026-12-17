@@ -54,7 +54,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         val subtitle = TextView(this).apply {
-            text = "Core v4.0 • Atlas / Flarial Red Edition"
+            text = "Core v4.0 • Optimización Nativa ARM64"
             setTextColor(Color.parseColor("#94A3B8"))
             textSize = 13f
             gravity = Gravity.CENTER
