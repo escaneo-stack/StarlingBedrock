@@ -7,6 +7,7 @@ object StarlingBridge {
         System.loadLibrary("starling_bedrock")
     }
 
+    external fun reportRealFps(fps: Int, frameMs: Int)
     external fun getFps(): Int
     external fun getFrameTimeMs(): Int
     external fun getFreeRamMb(): Int
@@ -21,7 +22,7 @@ object StarlingBridge {
     fun loadSavedSettings(context: Context) {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         if (!prefs.contains("initialized")) {
-            applyProfile(0) // Arranca en Equilibrado (con Resolución Auto Dinámica)
+            applyProfile(0)
             prefs.edit().putBoolean("initialized", true).putInt("active_profile", 0).apply()
             return
         }
